@@ -36,6 +36,33 @@ label {
   @apply text-xs font-medium text-slate-400;
 }
 
+/* Yazdır / PDF: koyu tema yerine okunaklı beyaz sayfa */
+@media print {
+  html,
+  body {
+    background: #fff !important;
+  }
+  main {
+    padding-top: 0 !important;
+  }
+  section,
+  pre,
+  blockquote,
+  details {
+    background: #fff !important;
+    box-shadow: none !important;
+    border-color: #d4d4d8 !important;
+    break-inside: avoid;
+  }
+  * {
+    color: #18181b !important;
+    backdrop-filter: none !important;
+  }
+  details {
+    display: block;
+  }
+}
+
 .office-label {
   pointer-events: auto;
   user-select: none;

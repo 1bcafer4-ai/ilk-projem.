@@ -41,6 +41,7 @@ class Coordinator:
         if root is None or root.status != TaskStatus.PENDING.value:
             return
         root.provider = self.provider.name
+        self._bind_usage(root)
         log(db, root, ACTOR, "received", f"Koordinatör görevi aldı (sağlayıcı: {self.provider.name}).")
         db.commit()
         self._pause()
@@ -82,9 +83,15 @@ class Coordinator:
         root = self.db.get(Task, root_id)
         if root is None or root.status in (TaskStatus.COMPLETED.value, TaskStatus.FAILED.value):
             return
+        self._bind_usage(root)
         log(self.db, root, ACTOR, "resumed", "Onay kararı sonrası görev devam ediyor.")
         self.db.commit()
         self._advance(root)
+
+    def _bind_usage(self, root: Task) -> None:
+        """Ücretli sağlayıcıda kullanım kayıtlarını bu kök göreve bağlar."""
+        if self.provider.hooks is not None:
+            self.provider.hooks.root_task_id = root.id
 
     # ---------- iç akış ----------
     def _route(self, root: Task) -> RoutingDecision:
@@ -109,6 +116,8 @@ class Coordinator:
                 return RoutingDecision([Assignment(a.department_id, a.id, request)],
                                        f"Kullanıcı {departments[0].name} departmanını seçti; aktif ajan {a.name} atandı.")
         root.llm_calls += 1
+        db.commit()  # çağrı sırasında açık yazma işlemi kalmasın
+        self.provider.set_call_context(task_id=root.id)
         return self.provider.route(request, departments, settings.max_subtasks)
 
     def _department_infos(self) -> list[DepartmentInfo]:
@@ -163,6 +172,8 @@ class Coordinator:
         try:
             if root.llm_calls >= settings.max_llm_calls_per_task:
                 raise BudgetExceeded("İşlem bütçesi doldu; birleştirme yerel olarak yapıldı.")
+            db.commit()  # çağrı sırasında açık yazma işlemi kalmasın
+            self.provider.set_call_context(task_id=root.id)
             report = self.provider.synthesize(request, results)
             root.llm_calls += 1
         except (ProviderError, BudgetExceeded) as e:

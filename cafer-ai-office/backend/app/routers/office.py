@@ -11,6 +11,7 @@ from ..db import get_db
 from ..models import (Agent, Approval, ApprovalStatus, Department, Task, TaskLog, TaskStatus, ToolCall)
 from ..schemas import (AgentDetail, AgentOut, AgentUpdate, DepartmentOut, TaskLogOut, TaskOut, ToolCallOut, ToolInfo)
 from ..services.tasklog import refresh_agent_status
+from ..services.usage import period_starts, spent_since
 from ..tools.registry import TOOLS
 from .helpers import agent_out, stats_for, task_out
 
@@ -56,7 +57,10 @@ def dashboard(db: Session = Depends(get_db)) -> dict:
                                     .group_by(Task.status)).all())
     depts = db.scalars(select(Department).order_by(Department.order)).all()
     names = {a.id: a.name for a in agents}
+    day_start, month_start = period_starts()
     return {
+        "cost_today_usd": round(spent_since(db, day_start), 4),
+        "cost_month_usd": round(spent_since(db, month_start), 4),
         "total_agents": len(agents),
         "active_agents": sum(1 for a in agents if a.is_active),
         "working_agents": sum(1 for a in agents if a.status == "WORKING"),
@@ -97,9 +101,27 @@ def get_department(dept_id: str, db: Session = Depends(get_db)) -> dict:
     tasks = db.scalars(select(Task).where(Task.department_id == dept_id).order_by(Task.id.desc()).limit(50)).all()
     return {
         **_department_out(db, d).model_dump(mode="json"),
+        "daily": _daily_series(db, dept_id, 14),
         "keywords": d.keywords,
         "tasks": [task_out(db, t).model_dump(mode="json") for t in tasks],
     }
+
+
+def _daily_series(db: Session, dept_id: str, days: int) -> list[dict]:
+    """Departman ajanlarının son N günde bitirdiği alt görevler (İstanbul günlerine göre)."""
+    from zoneinfo import ZoneInfo
+
+    tz = ZoneInfo("Europe/Istanbul")
+    today = datetime.now(timezone.utc).astimezone(tz).date()
+    start = today - timedelta(days=days - 1)
+    out = {(start + timedelta(days=i)).isoformat(): {"completed": 0, "failed": 0} for i in range(days)}
+    rows = db.execute(select(Task.completed_at, Task.status).where(
+        Task.department_id == dept_id, Task.parent_id.is_not(None), Task.completed_at.is_not(None))).all()
+    for done, status in rows:
+        k = done.astimezone(tz).date().isoformat()
+        if k in out:
+            out[k]["completed" if status == TaskStatus.COMPLETED.value else "failed"] += 1
+    return [{"date": k, **v} for k, v in out.items()]
 
 
 @router.get("/agents", response_model=list[AgentOut])

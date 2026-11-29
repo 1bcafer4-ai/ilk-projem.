@@ -24,13 +24,22 @@ Durum işaretleri: ✅ tamamlandı ve test edildi · 🟡 kısmen · ⬜ planlan
 | 13 | Backend testleri (pytest) + uçtan uca tarayıcı testi (Playwright) | ✅ |
 | 14 | Kurulum ve kullanım dokümantasyonu | ✅ |
 
-## Faz 2 — Gerçek yetenekler (sonraki)
-- ⬜ Claude API ile canlı doğrulama (kullanıcı anahtarı ile) ve maliyet takibi (token kullanımı tabloya).
-- ⬜ Gerçek web araştırması aracı (Claude `web_search` sunucu aracı) — Araştırma departmanı için.
-- ⬜ Görev sonuçlarını Markdown/PDF olarak dışa aktarma.
-- ⬜ Pasif 14 ajanın kademeli etkinleştirilmesi ve departman içi iş bölümü.
-- ⬜ WebSocket/SSE ile anlık durum (şu an 2 sn'lik yoklama).
-- ⬜ Departman performans grafikleri (zaman serisi).
+## Faz 2 — Gerçek yetenekler
+| Görev | Durum |
+|---|---|
+| Windows kurulumu, kullanım modu, Güncelle/Geliştirme kısayolları | ✅ |
+| 3D ofiste boştaki ajanların yürümesi, kahve köşesi | ✅ |
+| Maliyet takibi (token + tahmini $; görev/ajan/departman/model bazında, Maliyet ekranı) | ✅ |
+| Uygulama içi günlük/aylık harcama limiti (istek gönderilmeden durdurur) | ✅ |
+| "Bağlantıyı test et" düğmesi | ✅ (canlı API ile denenmedi) |
+| Claude akışının sahte istemciyle uçtan uca testleri (araç, onay, düşünme blokları, pause_turn, reddetme, hız sınırı, bütçe) | ✅ |
+| Görev sonucunu Markdown indirme, Yazdır / PDF görünümü | ✅ |
+| Departman performans grafiği (son 14 gün), günlük harcama grafiği (30 gün) | ✅ |
+| Claude API ile canlı doğrulama (kullanıcı anahtarı ile) | ⬜ kullanıcı kararı bekleniyor |
+| Prompt caching ile maliyet düşürme (canlı ölçümle) | ⬜ |
+| Pasif 14 ajanın kademeli etkinleştirilmesi ve departman içi iş bölümü | ⬜ |
+| WebSocket/SSE ile anlık durum (şu an yoklama) | ⬜ |
+| İsteğe bağlı yerel model sağlayıcısı (Ollama) | ⬜ değerlendiriliyor |
 
 ## Faz 3 — Ürünleşme
 - ⬜ Yerel kimlik doğrulama (tek kullanıcı parolası).

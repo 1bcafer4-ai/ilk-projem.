@@ -11,7 +11,9 @@ from ..db import get_db
 from ..models import Automation, AutomationRun, Task
 from ..schemas import (AutomationBase, AutomationOut, AutomationRunOut, AutomationUpdate, SettingsOut,
                        SettingsUpdate, ToolInfo)
+from ..providers.base import ProviderError
 from ..services.runtime_settings import ALLOWED_EFFORTS, ALLOWED_MODELS, get_runtime, set_runtime
+from ..services.usage import UsageHooks, budget_state, summary
 from ..tools.registry import TOOLS
 
 router = APIRouter(prefix="/api", tags=["sistem"])
@@ -129,6 +131,45 @@ def update_settings(body: SettingsUpdate, db: Session = Depends(get_db)):
     set_runtime(db, body.model_dump(exclude_none=True))
     db.commit()
     return _settings_out(db)
+
+
+@router.post("/settings/test-connection")
+def test_connection(db: Session = Depends(get_db)) -> dict:
+    """Claude'a çok küçük bir istek gönderir (maliyeti tipik olarak 1 sentin çok altında)."""
+    if not settings.anthropic_key_present:
+        raise HTTPException(400, "ANTHROPIC_API_KEY tanımlı değil. backend/.env dosyasına ekleyip backend'i yeniden başlatın.")
+    import time
+
+    from ..providers.anthropic_provider import AnthropicProvider
+
+    rt = get_runtime(db)
+    provider = AnthropicProvider(model=rt["anthropic_model"], effort="low",
+                                 enable_fallback=settings.anthropic_enable_fallback)
+    provider.hooks = UsageHooks("anthropic", rt["anthropic_model"], float(rt["daily_budget_usd"]),
+                                float(rt["monthly_budget_usd"]))
+    started = time.perf_counter()
+    try:
+        result = provider.test_connection()
+    except ProviderError as e:
+        return {"ok": False, "message": str(e)}
+    return {
+        "ok": True,
+        "message": f"Bağlantı başarılı. Model yanıt verdi: {result['reply'] or '(boş yanıt)'}",
+        "model": result["model"],
+        "latency_ms": round((time.perf_counter() - started) * 1000),
+    }
+
+
+@router.get("/costs")
+def costs(db: Session = Depends(get_db)) -> dict:
+    rt = get_runtime(db)
+    return {
+        **summary(db),
+        "budget": budget_state(db, float(rt["daily_budget_usd"]), float(rt["monthly_budget_usd"])),
+        "provider": rt["ai_provider"],
+        "model": rt["anthropic_model"],
+        "note": "Tutarlar liste fiyatlarına göre hesaplanmış tahminlerdir; kesin fatura Anthropic Console'dadır.",
+    }
 
 
 @router.get("/health")

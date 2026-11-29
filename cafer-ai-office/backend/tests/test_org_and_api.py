@@ -85,3 +85,29 @@ def test_create_weekly_automation(client):
     aid = r.json()["id"]
     assert client.patch(f"/api/automations/{aid}", json={"enabled": False}).json()["next_run_at"] is None
     assert client.delete(f"/api/automations/{aid}").status_code == 204
+
+
+def test_export_task_markdown(client):
+    tid = client.post("/api/tasks", json={"title": "Bütçe planı hazırla", "description": "100-40 kalan?"}).json()["id"]
+    r = client.get(f"/api/tasks/{tid}/export.md")
+    assert r.status_code == 200
+    assert r.headers["content-type"].startswith("text/markdown")
+    assert f'gorev-{tid}.md' in r.headers["content-disposition"]
+    body = r.text
+    assert f"# Görev #{tid}: Bütçe planı hazırla" in body
+    assert "## Sonuç" in body and "Koordinatör Raporu" in body
+    assert "`calculator`" in body and "100-40 = 60" in body
+    assert client.get("/api/tasks/99999/export.md").status_code == 404
+
+
+def test_costs_endpoint_in_demo_mode(client):
+    c = client.get("/api/costs").json()
+    assert c["total_usd"] == 0 and c["provider"] == "mock"
+    assert len(c["daily"]) == 30 and c["budget"]["daily_exceeded"] is False
+
+
+def test_department_daily_series(client):
+    client.post("/api/tasks", json={"title": "Bütçe planı", "department_id": "finans"})
+    d = client.get("/api/departments/finans").json()
+    assert len(d["daily"]) == 14
+    assert d["daily"][-1]["completed"] == 1 and d["daily"][-1]["failed"] == 0

@@ -58,3 +58,23 @@ export function duration(a: string | null, b: string | null): string {
 }
 
 export const DAYS = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"];
+
+/** Dolar tutarı: küçük tutarlarda 4 ondalık, diğerlerinde 2 ondalık. */
+export function usd(v: number): string {
+  if (v === 0) return "$0";
+  const digits = v < 0.01 ? 4 : 2;
+  return "$" + v.toFixed(digits);
+}
+
+export const PURPOSE_LABEL: Record<string, string> = {
+  route: "Yönlendirme",
+  agent: "Ajan çalışması",
+  synthesis: "Rapor birleştirme",
+  test: "Bağlantı testi",
+};
+
+/** "2026-11-30" → "30.11" */
+export function shortDay(iso: string): string {
+  const parts = iso.split("-");
+  return parts[2] + "." + parts[1];
+}

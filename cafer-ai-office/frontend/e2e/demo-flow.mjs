@@ -179,6 +179,49 @@ await step("Ayarlar: API anahtarı arayüze sızmıyor", async () => {
   expect(!/sk-ant-[A-Za-z0-9]/.test(html), "Sayfada API anahtarı olmamalı");
 });
 
+await step("Görev sonucu Markdown olarak indiriliyor", async () => {
+  await page.goto(taskUrl, { waitUntil: "networkidle" });
+  const cost = await page.textContent("[data-testid=task-cost]");
+  expect(cost.includes("Ücretsiz (demo)"), `Demo görev maliyeti 'Ücretsiz (demo)' olmalı: ${cost}`);
+  const [download] = await Promise.all([page.waitForEvent("download"), page.click("[data-testid=export-md] button")]);
+  expect(/^gorev-\d+\.md$/.test(download.suggestedFilename()), `Dosya adı: ${download.suggestedFilename()}`);
+  const p = await download.path();
+  const { readFileSync } = await import("node:fs");
+  const md = readFileSync(p, "utf-8");
+  expect(md.includes("## Sonuç") && md.includes("Koordinatör Raporu"), "Markdown içeriği eksik");
+});
+
+await step("Maliyet ekranı açılıyor (demo modunda $0)", async () => {
+  await page.goto(BASE + "/costs", { waitUntil: "networkidle" });
+  await page.getByText("Günlük harcama (son 30 gün)").waitFor();
+  await page.getByText("Şu an demo modundasınız").waitFor();
+  expect((await page.locator("svg[role=img]").count()) === 1, "Harcama grafiği çizilmeli");
+  await shot(page, "10-costs");
+});
+
+await step("Departman performans grafiği ve tablo görünümü", async () => {
+  await page.goto(BASE + "/departments/finans", { waitUntil: "networkidle" });
+  await page.getByText("Son 14 günde tamamlanan görevler").waitFor();
+  await page.locator("svg[role=img] rect[tabindex='0']").last().hover();
+  await page.getByRole("button", { name: "Tablo" }).click();
+  await page.locator("table td").first().waitFor();
+  await page.getByRole("button", { name: "Grafik" }).click();
+  await page.locator("svg[role=img]").waitFor();
+  await shot(page, "11-dept-chart");
+});
+
+await step("Ayarlar: bütçe limiti kaydediliyor, anahtarsız test düğmesi kapalı", async () => {
+  await page.goto(BASE + "/settings", { waitUntil: "networkidle" });
+  expect(await page.isDisabled("[data-testid=test-connection]"), "Anahtar yokken test düğmesi kapalı olmalı");
+  await page.fill("#daily-budget", "2.5");
+  await page.getByRole("button", { name: "Kaydet" }).click();
+  await page.getByText("Ayarlar kaydedildi").waitFor();
+  const s = await page.evaluate(async () => (await fetch("/api/settings")).json());
+  expect(s.daily_budget_usd === 2.5, `Günlük limit 2.5 olmalı: ${s.daily_budget_usd}`);
+  await page.fill("#daily-budget", "0");
+  await page.getByRole("button", { name: "Kaydet" }).click();
+});
+
 await step("Sayfa hatası (JS exception) yok", async () => {
   expect(pageErrors.length === 0, pageErrors.join(" | "));
 });

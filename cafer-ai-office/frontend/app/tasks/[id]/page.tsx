@@ -1,12 +1,12 @@
 "use client";
 
-import { Check, CircleDot, GitBranch } from "lucide-react";
+import { Check, CircleDot, Download, GitBranch, Printer } from "lucide-react";
 import { ApprovalCard } from "@/components/ApprovalCard";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { post, usePoll } from "@/lib/api";
-import { ACTIVE_TASK, ACTOR_LABEL, TOOL_STATUS, duration, fmtDate, fmtTime } from "@/lib/labels";
+import { ACTIVE_TASK, ACTOR_LABEL, PURPOSE_LABEL, TOOL_STATUS, duration, fmtDate, fmtTime, usd } from "@/lib/labels";
 import type { Department, TaskDetail, TaskStatus } from "@/lib/types";
 import { Button, Card, ErrorBox, Loading, Markdown, TaskBadge, cx } from "@/components/ui";
 
@@ -64,6 +64,14 @@ export default function TaskDetailPage() {
               İptal et
             </Button>
           )}
+        </div>
+        <div className="flex w-full justify-end gap-2 print:hidden">
+          <a href={`/api/tasks/${t.id}/export.md`} download data-testid="export-md">
+            <Button variant="ghost" className="!px-2.5 !py-1.5 text-xs"><Download className="h-3.5 w-3.5" /> Markdown indir</Button>
+          </a>
+          <Button variant="ghost" className="!px-2.5 !py-1.5 text-xs" onClick={() => window.print()} title="Tarayıcının yazdırma penceresinde 'PDF olarak kaydet' seçebilirsiniz">
+            <Printer className="h-3.5 w-3.5" /> Yazdır / PDF
+          </Button>
         </div>
       </div>
 
@@ -127,6 +135,26 @@ export default function TaskDetailPage() {
               <dt className="text-slate-500">Bitti</dt><dd className="text-slate-200">{fmtDate(t.completed_at)}</dd>
               <dt className="text-slate-500">Süre</dt><dd className="text-slate-200">{duration(t.started_at, t.completed_at)}</dd>
               <dt className="text-slate-500">Model çağrısı</dt><dd className="text-slate-200">{t.llm_calls}</dd>
+              <dt className="text-slate-500">Maliyet</dt>
+              <dd className="text-slate-200" data-testid="task-cost">
+                {t.cost.calls ? (
+                  <>
+                    {usd(t.cost.cost_usd)}{t.cost.estimated && " (tahmini)"}
+                    <span className="block text-xs text-slate-500">{t.cost.input_tokens.toLocaleString("tr-TR")} girdi / {t.cost.output_tokens.toLocaleString("tr-TR")} çıktı token</span>
+                    <details className="mt-1 text-xs">
+                      <summary className="cursor-pointer text-slate-400">Çağrı ayrıntısı ({t.cost.calls})</summary>
+                      <ul className="mt-1 space-y-0.5 text-slate-400">
+                        {t.cost.rows.map((r, i) => (
+                          <li key={i} className="flex justify-between gap-2">
+                            <span>{PURPOSE_LABEL[r.purpose] ?? r.purpose}{r.agent_id ? ` · ${agentName(r.agent_id)}` : ""}</span>
+                            <span className="tabular-nums text-slate-300">{usd(r.cost_usd)}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  </>
+                ) : t.provider === "mock" ? "Ücretsiz (demo)" : "—"}
+              </dd>
             </dl>
           </Card>
           <Card title={`Araç çağrıları (${t.tool_calls.length})`}>

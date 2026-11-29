@@ -77,6 +77,13 @@ class LLMProvider(ABC):
     name: str = "base"
     is_demo: bool = False
     step_delay: float = 0.0
+    # Ücretli sağlayıcılarda kullanım/bütçe kancaları (services.usage.UsageHooks). Demo'da kullanılmaz.
+    hooks: Any = None
+
+    def set_call_context(self, *, task_id: int | None = None, agent_id: str | None = None,
+                         department_id: str | None = None) -> None:
+        if self.hooks is not None:
+            self.hooks.set_context(task_id=task_id, agent_id=agent_id, department_id=department_id)
 
     @abstractmethod
     def route(self, request: str, departments: list[DepartmentInfo], max_assignments: int) -> RoutingDecision: ...

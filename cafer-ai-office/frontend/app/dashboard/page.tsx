@@ -1,9 +1,9 @@
 "use client";
 
-import { Activity, Bot, CheckCircle2, Hourglass, ShieldAlert, Wrench, XCircle } from "lucide-react";
+import { Activity, Bot, CheckCircle2, Hourglass, ShieldAlert, Wallet, Wrench, XCircle } from "lucide-react";
 import Link from "next/link";
 import { usePoll } from "@/lib/api";
-import { ACTOR_LABEL, fmtTime } from "@/lib/labels";
+import { ACTOR_LABEL, fmtTime, usd } from "@/lib/labels";
 import type { Dashboard } from "@/lib/types";
 import { Card, Empty, ErrorBox, Loading, PageHeader, StatCard, TaskRow, cx } from "@/components/ui";
 
@@ -26,6 +26,12 @@ export default function DashboardPage() {
             <StatCard label="Bekleyen onay" value={data.pending_approvals} hint={`${data.awaiting_approval_tasks} görev bekliyor`} icon={<ShieldAlert className="h-4 w-4" />} tone="#fbbf24" />
             <StatCard label="Başarısız" value={data.failed_tasks} icon={<XCircle className="h-4 w-4" />} tone="#f43f5e" />
           </div>
+          <Link href="/costs" className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-1 rounded-2xl border border-white/[0.07] bg-navy-850/80 px-5 py-3 text-sm shadow-glass transition hover:border-white/15">
+            <span className="flex items-center gap-2 text-slate-300"><Wallet className="h-4 w-4 text-accent-soft" /> Claude harcaması</span>
+            <span className="text-slate-400">Bugün <b className="tabular-nums text-white">{usd(data.cost_today_usd)}</b></span>
+            <span className="text-slate-400">Bu ay <b className="tabular-nums text-white">{usd(data.cost_month_usd)}</b></span>
+            <span className="ml-auto text-xs text-accent-soft">Ayrıntılar →</span>
+          </Link>
 
           <div className="mt-6 grid gap-6 lg:grid-cols-3">
             <Card title="Son görevler" className="lg:col-span-2" action={<Link href="/tasks" className="text-xs text-accent-soft hover:underline">Tümü →</Link>}>

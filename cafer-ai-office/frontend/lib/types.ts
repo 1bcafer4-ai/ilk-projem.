@@ -123,6 +123,57 @@ export interface TaskDetail extends Task {
   logs: TaskLog[];
   tool_calls: ToolCall[];
   approvals: Approval[];
+  cost: TaskCost;
+}
+
+export interface TaskCost {
+  cost_usd: number;
+  input_tokens: number;
+  output_tokens: number;
+  calls: number;
+  estimated: boolean;
+  rows: {
+    purpose: string;
+    agent_id: string | null;
+    model: string;
+    input_tokens: number;
+    output_tokens: number;
+    cache_read_tokens: number;
+    web_search_requests: number;
+    cost_usd: number;
+    created_at: string;
+  }[];
+}
+
+export interface CostGroup {
+  key: string | null;
+  cost_usd: number;
+  calls: number;
+  input_tokens: number;
+  output_tokens: number;
+}
+
+export interface CostSummary {
+  today_usd: number;
+  month_usd: number;
+  total_usd: number;
+  calls: number;
+  by_model: CostGroup[];
+  by_department: CostGroup[];
+  by_agent: CostGroup[];
+  by_purpose: CostGroup[];
+  daily: { date: string; cost_usd: number }[];
+  budget: {
+    today_usd: number;
+    month_usd: number;
+    daily_limit_usd: number;
+    monthly_limit_usd: number;
+    daily_exceeded: boolean;
+    monthly_exceeded: boolean;
+  };
+  provider: string;
+  model: string;
+  note: string;
 }
 
 export interface ToolInfo {
@@ -147,11 +198,14 @@ export interface AgentDetail extends Agent {
 }
 
 export interface DepartmentDetail extends Department {
+  daily: { date: string; completed: number; failed: number }[];
   keywords: string[];
   tasks: Task[];
 }
 
 export interface Dashboard {
+  cost_today_usd: number;
+  cost_month_usd: number;
   total_agents: number;
   active_agents: number;
   working_agents: number;
@@ -204,6 +258,8 @@ export interface Settings {
   anthropic_model: string;
   anthropic_effort: string;
   demo_step_delay: number;
+  daily_budget_usd: number;
+  monthly_budget_usd: number;
   api_key_configured: boolean;
   available_models: string[];
   available_efforts: string[];

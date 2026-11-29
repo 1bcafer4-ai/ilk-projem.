@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import Response
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
@@ -14,6 +15,7 @@ from ..schemas import (ApprovalOut, DecisionIn, TaskCreate, TaskDetail, TaskDeta
 from ..services import runner
 from ..services.approvals import ApprovalError, decide
 from ..services.tasklog import log, refresh_agent_status, set_status
+from ..services.usage import task_cost
 from .helpers import task_out
 
 router = APIRouter(prefix="/api", tags=["görevler"])
@@ -86,7 +88,58 @@ def get_task(task_id: int, db: Session = Depends(get_db)):
                          db.scalars(select(ToolCall).where(ToolCall.task_id.in_(ids)).order_by(ToolCall.id)).all()]
     detail.approvals = [_approval_out(db, x) for x in
                         db.scalars(select(Approval).where(Approval.task_id.in_(ids)).order_by(Approval.id)).all()]
+    detail.cost = task_cost(db, t.parent_id or t.id)
     return detail
+
+
+STATUS_TR = {"PENDING": "Bekliyor", "ASSIGNED": "Atandı", "RUNNING": "Çalışıyor", "REVIEW": "İnceleniyor",
+             "COMPLETED": "Tamamlandı", "FAILED": "Başarısız", "AWAITING_APPROVAL": "Onay bekliyor"}
+
+
+def _fmt(dt) -> str:
+    from zoneinfo import ZoneInfo
+
+    return dt.astimezone(ZoneInfo("Europe/Istanbul")).strftime("%d.%m.%Y %H:%M") if dt else "—"
+
+
+@router.get("/tasks/{task_id}/export.md")
+def export_task(task_id: int, db: Session = Depends(get_db)):
+    """Görevi (rapor, alt görevler, araç çağrıları, kayıtlar) Markdown dosyası olarak indirir."""
+    t = db.get(Task, task_id)
+    if t is None:
+        raise HTTPException(404, "Görev bulunamadı")
+    subs = db.scalars(select(Task).where(Task.parent_id == t.id).order_by(Task.id)).all()
+    ids = [t.id, *[x.id for x in subs]]
+    names = {a.id: f"{a.name} ({a.role})" for a in db.scalars(select(Agent)).all()}
+    cost = task_cost(db, t.parent_id or t.id)
+    L = [f"# Görev #{t.id}: {t.title}", "",
+         f"- **Durum:** {STATUS_TR.get(t.status, t.status)}",
+         f"- **Oluşturuldu:** {_fmt(t.created_at)} · **Bitti:** {_fmt(t.completed_at)}",
+         f"- **Sağlayıcı:** {'demo (sahte ajanlar)' if t.provider == 'mock' else t.provider}",
+         f"- **Model çağrısı:** {t.llm_calls}" + (f" · **Tahmini maliyet:** ${cost['cost_usd']:.4f}" if cost["calls"] else ""),
+         ""]
+    if t.description:
+        L += ["## İstek", "", t.description, ""]
+    if (t.routing or {}).get("reasoning"):
+        L += ["## Koordinatör ataması", "", t.routing["reasoning"], ""]
+    if t.error:
+        L += ["## Hata", "", t.error, ""]
+    L += ["## Sonuç", "", t.output or "_Sonuç üretilmedi._", ""]
+    for x in subs:
+        L += [f"## Alt görev #{x.id} — {names.get(x.agent_id, x.agent_id)}", "",
+              f"Durum: {STATUS_TR.get(x.status, x.status)}", "", x.output or x.error or "_Çıktı yok._", ""]
+    calls = db.scalars(select(ToolCall).where(ToolCall.task_id.in_(ids)).order_by(ToolCall.id)).all()
+    if calls:
+        L += ["## Araç çağrıları", "", "| Araç | Ajan | Durum | Sonuç |", "|---|---|---|---|"]
+        for c in calls:
+            res = (c.result or "").replace("|", "\\|").replace("\n", " ")[:160]
+            L.append(f"| `{c.tool_name}` | {names.get(c.agent_id, c.agent_id)} | {c.status} | {res} |")
+        L.append("")
+    logs = db.scalars(select(TaskLog).where(TaskLog.task_id.in_(ids)).order_by(TaskLog.id)).all()
+    L += ["## İşlem kayıtları", ""] + [f"- {_fmt(g.created_at)} · {names.get(g.actor, g.actor)}: {g.message}" for g in logs]
+    L += ["", "---", "_CAFER AI OFFICE tarafından oluşturuldu._", ""]
+    return Response("\n".join(L), media_type="text/markdown; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="gorev-{t.id}.md"'})
 
 
 @router.post("/tasks/{task_id}/cancel", response_model=TaskOut)

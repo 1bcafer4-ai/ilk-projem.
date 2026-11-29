@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { usePoll } from "@/lib/api";
 import type { DepartmentDetail } from "@/lib/types";
+import { shortDay } from "@/lib/labels";
+import { BarChart } from "@/components/BarChart";
 import { AgentBadge, Button, Card, Empty, ErrorBox, Loading, PageHeader, StatCard, TaskRow } from "@/components/ui";
 
 export default function DepartmentDetailPage() {
@@ -28,6 +30,21 @@ export default function DepartmentDetailPage() {
         <StatCard label="Başarı oranı" value={s.success_rate != null ? `%${s.success_rate}` : "—"} tone={data.color} />
         <StatCard label="Ort. süre" value={s.avg_duration_sec != null ? `${s.avg_duration_sec} sn` : "—"} tone="#5b8cff" />
       </div>
+      <Card title="Son 14 günde tamamlanan görevler" className="mt-6">
+        <BarChart
+          ariaLabel={`${data.name} departmanının son 14 günde tamamladığı görevler`}
+          data={data.daily.map((d) => ({
+            key: d.date,
+            label: shortDay(d.date),
+            value: d.completed,
+            detail: d.failed ? `${d.failed} başarısız` : undefined,
+          }))}
+          format={(v) => String(Math.round(v))}
+          integer
+          height={180}
+          labelEvery={2}
+        />
+      </Card>
       <div className="mt-6 grid gap-6 lg:grid-cols-5">
         <Card title="Departman çalışanları" className="lg:col-span-2">
           <div className="space-y-2">

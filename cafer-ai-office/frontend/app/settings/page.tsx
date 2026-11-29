@@ -1,8 +1,8 @@
 "use client";
 
-import { CheckCircle2, KeyRound, Lock, ShieldCheck, XCircle } from "lucide-react";
+import { CheckCircle2, KeyRound, Lock, PlugZap, ShieldCheck, XCircle } from "lucide-react";
 import { useEffect, useState } from "react";
-import { put, usePoll } from "@/lib/api";
+import { post, put, usePoll } from "@/lib/api";
 import { RISK_LABEL } from "@/lib/labels";
 import type { Settings } from "@/lib/types";
 import { Button, Card, ErrorBox, Loading, PageHeader, cx } from "@/components/ui";
@@ -14,8 +14,30 @@ export default function SettingsPage() {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   useEffect(() => {
-    if (data) setForm({ ai_provider: data.ai_provider, anthropic_model: data.anthropic_model, anthropic_effort: data.anthropic_effort, demo_step_delay: data.demo_step_delay });
+    if (data)
+      setForm({
+        ai_provider: data.ai_provider,
+        anthropic_model: data.anthropic_model,
+        anthropic_effort: data.anthropic_effort,
+        demo_step_delay: data.demo_step_delay,
+        daily_budget_usd: data.daily_budget_usd,
+        monthly_budget_usd: data.monthly_budget_usd,
+      });
   }, [data]);
+
+  const [testing, setTesting] = useState(false);
+  const [testResult, setTestResult] = useState<{ ok: boolean; message: string; latency_ms?: number } | null>(null);
+  const runTest = async () => {
+    setTesting(true);
+    setTestResult(null);
+    try {
+      setTestResult(await post<{ ok: boolean; message: string; latency_ms?: number }>("/api/settings/test-connection"));
+    } catch (e) {
+      setTestResult({ ok: false, message: e instanceof Error ? e.message : "Test başarısız" });
+    } finally {
+      setTesting(false);
+    }
+  };
 
   if (error && !data) return <div className="p-6"><ErrorBox message={error} onRetry={refresh} /></div>;
   if (!data) return <Loading />;
@@ -70,6 +92,15 @@ export default function SettingsPage() {
               <label>Demo adım gecikmesi (sn) — 3D ofiste çalışmayı izlemek için</label>
               <input type="number" step={0.1} min={0} max={10} value={form.demo_step_delay ?? 0} onChange={(e) => setForm({ ...form, demo_step_delay: Number(e.target.value) })} className="mt-1" />
             </div>
+            <div>
+              <label htmlFor="daily-budget">Günlük harcama limiti ($, 0 = sınırsız)</label>
+              <input id="daily-budget" type="number" step={0.5} min={0} value={form.daily_budget_usd ?? 0} onChange={(e) => setForm({ ...form, daily_budget_usd: Number(e.target.value) })} className="mt-1" />
+            </div>
+            <div>
+              <label htmlFor="monthly-budget">Aylık harcama limiti ($, 0 = sınırsız)</label>
+              <input id="monthly-budget" type="number" step={1} min={0} value={form.monthly_budget_usd ?? 0} onChange={(e) => setForm({ ...form, monthly_budget_usd: Number(e.target.value) })} className="mt-1" />
+            </div>
+            <p className="col-span-2 text-xs text-slate-500">Limit dolunca Claude'a istek gönderilmez ve görev açıklamalı şekilde durur. Anthropic Console'daki limite ek bir güvenlik katmanıdır.</p>
           </div>
           {msg && <div className={cx("mt-4 rounded-xl p-3 text-sm", msg.ok ? "bg-emerald-400/10 text-emerald-200" : "bg-rose-500/10 text-rose-200")}>{msg.text}</div>}
           <Button className="mt-4" loading={busy} onClick={save}>Kaydet</Button>
@@ -87,6 +118,18 @@ ANTHROPIC_API_KEY=sk-ant-...
 CAFER_AI_PROVIDER=anthropic`}</pre>
             <p className="text-xs text-slate-400">Anahtarı ekledikten sonra backend'i yeniden başlatın. Not: Claude Code / Claude.ai aboneliği API kullanımını karşılamaz; API kullanımı console.anthropic.com üzerinden ayrıca faturalandırılır.</p>
             <p className="text-xs text-slate-400">Reddetme yedeği (server-side fallback): {data.fallback_enabled ? "açık" : "kapalı"} · Zamanlayıcı: {data.scheduler_running ? "çalışıyor" : "kapalı"}</p>
+          </div>
+          <div className="mt-4 border-t border-white/5 pt-4">
+            <Button variant="ghost" loading={testing} disabled={!data.api_key_configured} onClick={runTest} data-testid="test-connection"
+              title={data.api_key_configured ? "Claude'a çok küçük bir istek gönderir" : "Önce API anahtarını ekleyin"}>
+              <PlugZap className="h-4 w-4" /> Bağlantıyı test et
+            </Button>
+            <p className="mt-1.5 text-xs text-slate-500">Seçili modele çok kısa bir istek gönderir; maliyeti genellikle 1 sentin altındadır ve Maliyet ekranına yazılır.</p>
+            {testResult && (
+              <div className={cx("mt-3 rounded-xl p-3 text-sm", testResult.ok ? "bg-emerald-400/10 text-emerald-200" : "bg-rose-500/10 text-rose-200")} data-testid="test-result">
+                {testResult.message}{testResult.latency_ms != null && ` (${testResult.latency_ms} ms)`}
+              </div>
+            )}
           </div>
         </Card>
       </div>

@@ -10,7 +10,8 @@ from ..models import AppSetting
 
 ALLOWED_MODELS = ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "claude-fable-5-2"]
 ALLOWED_EFFORTS = ["low", "medium", "high", "xhigh", "max"]
-KEYS = {"ai_provider", "anthropic_model", "anthropic_effort", "demo_step_delay"}
+KEYS = {"ai_provider", "anthropic_model", "anthropic_effort", "demo_step_delay", "daily_budget_usd", "monthly_budget_usd"}
+FLOAT_KEYS = {"demo_step_delay", "daily_budget_usd", "monthly_budget_usd"}
 
 
 def defaults() -> dict[str, Any]:
@@ -19,13 +20,16 @@ def defaults() -> dict[str, Any]:
         "anthropic_model": settings.anthropic_model,
         "anthropic_effort": settings.anthropic_effort,
         "demo_step_delay": settings.demo_step_delay,
+        # 0 = sınır yok. Claude modunda her model çağrısından önce kontrol edilir.
+        "daily_budget_usd": settings.daily_budget_usd,
+        "monthly_budget_usd": settings.monthly_budget_usd,
     }
 
 
 def get_runtime(db: Session) -> dict[str, Any]:
     out = defaults()
     for row in db.query(AppSetting).filter(AppSetting.key.in_(KEYS)).all():
-        out[row.key] = float(row.value) if row.key == "demo_step_delay" else row.value
+        out[row.key] = float(row.value) if row.key in FLOAT_KEYS else row.value
     return out
 
 

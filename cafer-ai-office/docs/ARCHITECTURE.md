@@ -103,6 +103,17 @@ sağlayıcıdan bağımsızdır.
 - Yol çözümleme `Path.resolve()` ile yapılır; çalışma klasörü dışına çıkan yollar (sembolik bağlantılar dahil) reddedilir.
 - Uygulama yeniden başlarken yarıda kalan görevler dürüstçe `FAILED` olarak işaretlenir; onay bekleyenler korunur.
 
+## Maliyet ve bütçe
+
+- `LLMProvider.hooks` (yalnızca ücretli sağlayıcıda) → `services/usage.UsageHooks`:
+  - `before_call`: günlük/aylık limit kontrolü; doluysa `ProviderError`, istek **gönderilmez**.
+  - `after_call`: `llm_usage` satırı (kök görev, alt görev, ajan, departman, amaç, model, token'lar, web araması, $).
+    Ayrı veri tabanı oturumuyla hemen yazılır; bu yüzden ajan/koordinatör her model çağrısından önce kendi
+    oturumunu commit eder (SQLite tek yazıcı).
+- Fiyatlar `services/pricing.py`; yanıtı yedek model verdiyse (`response.model`) o modelin fiyatı kullanılır,
+  bilinmeyen modelde yapılandırılmış modelin fiyatı + "tahmini" işareti.
+- `GET /api/costs` özet ve günlük seri; görev ayrıntısında `cost`; panelde bugün/bu ay.
+
 ## Hafıza
 
 `memories` tablosu üç kapsam taşır: `shared` (ortak — yalnızca koordinatör yazar), `department`

@@ -121,6 +121,7 @@ class TaskDetail(TaskOut):
     logs: list[TaskLogOut] = []
     tool_calls: list[ToolCallOut] = []
     approvals: list[ApprovalOut] = []
+    cost: dict[str, Any] = {}
 
 
 class TaskDetailSub(TaskOut):
@@ -217,6 +218,8 @@ class SettingsOut(BaseModel):
     anthropic_model: str
     anthropic_effort: str
     demo_step_delay: float
+    daily_budget_usd: float
+    monthly_budget_usd: float
     api_key_configured: bool
     available_models: list[str]
     available_efforts: list[str]
@@ -231,6 +234,8 @@ class SettingsUpdate(BaseModel):
     anthropic_model: Optional[str] = None
     anthropic_effort: Optional[str] = None
     demo_step_delay: Optional[float] = Field(default=None, ge=0, le=10)
+    daily_budget_usd: Optional[float] = Field(default=None, ge=0, le=10000)
+    monthly_budget_usd: Optional[float] = Field(default=None, ge=0, le=100000)
 
 
 TaskDetail.model_rebuild()

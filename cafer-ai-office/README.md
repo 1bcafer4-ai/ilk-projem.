@@ -93,7 +93,13 @@ npm run build && npm run start   # geliştirme modu için: npm run dev
 4. **Yönetim Paneli**, **Departmanlar**, **Ajanlar**: Sayılar, performans, görev geçmişi, ajan
    talimatları, izinli araçlar ve yetkiler. Pasif ajanları profil sayfasından etkinleştirebilirsiniz.
 5. **Otomasyon** (`/automations`): Günlük/haftalık/aylık zamanlanmış görevler ve geçmişi. **Şimdi çalıştır** ile hemen deneyin.
-6. **Ayarlar** (`/settings`): Sağlayıcı (demo/Claude), model, efor seviyesi, demo hızı ve güvenlik sınırları.
+6. **Maliyet** (`/costs`): Claude kullanımının token ve tahmini dolar karşılığı; bugün/bu ay/toplam, son 30 gün grafiği,
+   ajan/departman/model bazında dağılım ve bütçe durumu. Demo modunda ücret oluşmaz.
+7. **Ayarlar** (`/settings`): Sağlayıcı (demo/Claude), model, efor seviyesi, demo hızı, **günlük/aylık harcama limiti**,
+   **Bağlantıyı test et** düğmesi ve güvenlik sınırları.
+
+Görev sayfasından sonucu **Markdown dosyası** olarak indirebilir veya **Yazdır / PDF** ile kâğıda ya da PDF'e
+aktarabilirsiniz (yazdırma penceresinde "PDF olarak kaydet").
 
 ### Denemek için örnek görevler
 

@@ -9,6 +9,7 @@ import {
   ListTodo,
   Settings as SettingsIcon,
   ShieldCheck,
+  Wallet,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -24,6 +25,7 @@ const NAV = [
   { href: "/tasks", label: "Görev Merkezi", icon: ListTodo },
   { href: "/approvals", label: "Onaylar", icon: ShieldCheck, badge: true },
   { href: "/automations", label: "Otomasyon", icon: CalendarClock },
+  { href: "/costs", label: "Maliyet", icon: Wallet },
   { href: "/settings", label: "Ayarlar", icon: SettingsIcon },
 ];
 
@@ -34,7 +36,7 @@ export function Shell({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-screen">
-      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-white/[0.06] bg-navy-950/80 px-3 py-5 backdrop-blur md:flex">
+      <aside className="print:hidden sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-white/[0.06] bg-navy-950/80 px-3 py-5 backdrop-blur md:flex">
         <Link href="/" className="mb-8 flex items-center gap-2.5 px-2">
           <div className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-accent to-violet-500 text-sm font-bold text-white shadow-[0_4px_18px_rgba(91,140,255,0.45)]">
             C
@@ -82,7 +84,7 @@ export function Shell({ children }: { children: ReactNode }) {
       </aside>
 
       {/* mobil üst menü */}
-      <div className="fixed inset-x-0 top-0 z-30 flex gap-1 overflow-x-auto border-b border-white/10 bg-navy-950/95 px-2 py-2 md:hidden">
+      <div className="print:hidden fixed inset-x-0 top-0 z-30 flex gap-1 overflow-x-auto border-b border-white/10 bg-navy-950/95 px-2 py-2 md:hidden">
         {NAV.map((n) => (
           <Link key={n.href} href={n.href} className={cx("whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs", path === n.href ? "bg-accent/20 text-white" : "text-slate-400")}>
             {n.label}

@@ -56,6 +56,9 @@ class Settings:
     anthropic_enable_fallback: bool = field(default_factory=lambda: _bool("CAFER_ANTHROPIC_FALLBACK", True))
     # Demo modunda adımlar arası bekleme (sn) — 3D ofiste çalışmayı izleyebilmek için
     demo_step_delay: float = field(default_factory=lambda: float(os.getenv("CAFER_DEMO_STEP_DELAY", "1.2")))
+    # Harcama limitleri (USD, 0 = sınır yok) — Ayarlar ekranından da değiştirilebilir
+    daily_budget_usd: float = field(default_factory=lambda: float(os.getenv("CAFER_DAILY_BUDGET_USD", "0")))
+    monthly_budget_usd: float = field(default_factory=lambda: float(os.getenv("CAFER_MONTHLY_BUDGET_USD", "0")))
     # Ajanların erişebileceği klasörler (virgülle ayrılmış)
     workspace_dirs: list[Path] = field(default_factory=lambda: _paths("CAFER_WORKSPACE_DIRS", "workspace"))
     # Güvenlik sınırları

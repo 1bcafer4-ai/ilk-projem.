@@ -94,7 +94,13 @@ class BaseAgent:
                         f"İşlem bütçesi aşıldı (en fazla {settings.max_llm_calls_per_task} model çağrısı).")
                 if self.provider.step_delay:
                     time.sleep(self.provider.step_delay)
-                reply = self.provider.run_agent_turn(self.system_prompt(task), messages, self.tools, self.info, task.id)
+                system = self.system_prompt(task)
+                # Model çağrısı sürerken açık yazma işlemi kalmasın (kullanım kaydı ayrı oturumla yazılır;
+                # SQLite tek yazıcıya izin verir). Ayrıca arayüz ilerlemeyi anında görür.
+                db.commit()
+                self.provider.set_call_context(task_id=task.id, agent_id=self.record.id,
+                                               department_id=self.record.department_id)
+                reply = self.provider.run_agent_turn(system, messages, self.tools, self.info, task.id)
                 root.llm_calls += 1
                 if task.id != root.id:
                     task.llm_calls += 1
