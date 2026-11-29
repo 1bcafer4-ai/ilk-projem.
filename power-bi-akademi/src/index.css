@@ -1,0 +1,25 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html { color-scheme: dark; }
+  body { @apply bg-navy-900 text-ink-100 font-sans antialiased; }
+  h1, h2, h3, h4 { @apply font-display; text-wrap: balance; }
+  :focus-visible { @apply outline outline-2 outline-offset-2 outline-gold-400; }
+  ::selection { background: rgba(240, 199, 94, 0.35); }
+}
+
+@layer components {
+  .card { @apply rounded-2xl bg-navy-800 border border-white/5 shadow-card; }
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors duration-200 disabled:opacity-40 disabled:cursor-not-allowed; }
+  .btn-gold { @apply btn bg-gold-400 text-navy-900 hover:bg-gold-300; }
+  .btn-ghost { @apply btn border border-white/10 text-ink-100 hover:bg-white/5; }
+  .chip { @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium; }
+  .eyebrow { @apply text-xs font-semibold uppercase tracking-[0.14em] text-gold-400; }
+  .ui-term { @apply rounded-md bg-navy-700 px-1.5 py-0.5 text-[0.92em] font-semibold text-ink-100 whitespace-nowrap; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
