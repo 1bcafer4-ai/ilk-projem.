@@ -16,7 +16,10 @@ if (-not (Test-Path $Py) -or -not (Test-Path (Join-Path $Front "node_modules")))
 }
 
 # Kullanım modu hazır paket ister; yoksa bir kez hazırlanır.
-if ($Mode -eq "prod" -and -not (Test-Path (Join-Path $Front ".next\BUILD_ID"))) {
+# Not: BUILD_ID tek başına yeterli değil (eski geliştirme modu da bırakabiliyor);
+# required-server-files.json yalnızca "next build" ile oluşur.
+$built = (Test-Path (Join-Path $Front ".next\BUILD_ID")) -and (Test-Path (Join-Path $Front ".next\required-server-files.json"))
+if ($Mode -eq "prod" -and -not $built) {
   Write-Host "İlk çalıştırma: uygulama hazırlanıyor (yaklaşık 1 dakika)..." -ForegroundColor Cyan
   Push-Location $Front
   & npm.cmd run build

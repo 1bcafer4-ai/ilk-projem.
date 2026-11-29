@@ -6,7 +6,7 @@ MODE="${1:-prod}"
 export NEXT_TELEMETRY_DISABLED=1
 
 cd "$ROOT/frontend"
-if [ "$MODE" = "prod" ] && [ ! -f .next/BUILD_ID ]; then
+if [ "$MODE" = "prod" ] && { [ ! -f .next/BUILD_ID ] || [ ! -f .next/required-server-files.json ]; }; then
   echo "İlk çalıştırma: uygulama hazırlanıyor..."
   npm run build
 fi
