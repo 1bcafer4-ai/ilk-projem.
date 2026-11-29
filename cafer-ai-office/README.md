@@ -83,6 +83,7 @@ npm run build && npm run start   # geliştirme modu için: npm run dev
    döndürür, **Liste** düğmesi 3D yerine liste görünümünü açar.
    - Ajan durumları: 🟢 BOŞTA · 🔵 ÇALIŞIYOR · 🟡 ONAY BEKLİYOR · ⚪ ÇEVRİMDIŞI · 🔴 HATA OLUŞTU
    - Durumlar veri tabanından 2 saniyede bir okunur; ekran rengi, zemin halkası ve baş üstü ışık durumu gösterir.
+   - **Yürüyüş:** BOŞTA olan ajanlar ara ara masalarından kalkıp toplantı masasına, kahve köşesine, kapıya veya dinlenme alanına gider. Görev gelince hemen masalarına döner (çalışan ajan masasından ayrılmaz). Üstteki **Yürüyüş: Açık/Kapalı** düğmesiyle kapatılabilir.
 2. **Görev Merkezi** (`/tasks`): **Yeni görev** ile görev yazın. Departman/ajan seçmezseniz koordinatör
    seçer. Görev sayfasında atama gerekçesini, alt görevleri, araç çağrılarını, işlem kayıtlarını ve
    sonuç raporunu canlı izleyin.

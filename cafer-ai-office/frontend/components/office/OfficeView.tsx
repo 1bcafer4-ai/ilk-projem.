@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { Boxes, Crosshair, LayoutList, Plus, RotateCcw, ShieldAlert, X } from "lucide-react";
+import { Boxes, Crosshair, Footprints, LayoutList, Plus, RotateCcw, ShieldAlert, X } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { Component, useEffect, useMemo, useState, type ReactNode } from "react";
@@ -42,12 +42,32 @@ export function OfficeView() {
   const [selectedAgent, setSelectedAgent] = useState<string | null>(null);
   const [focusDept, setFocusDept] = useState<string | null>(null);
   const [resetToken, setResetToken] = useState(0);
+  // Boştaki ajanların ofiste yürümesi (tercih tarayıcıda hatırlanır)
+  const [ambient, setAmbient] = useState(true);
 
   useEffect(() => {
     const ok = detectWebGL();
     setWebgl(ok);
     if (!ok) setMode("list");
+    try {
+      const saved = localStorage.getItem("cafer-ambient");
+      if (saved !== null) setAmbient(saved === "1");
+      else if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) setAmbient(false);
+    } catch {
+      /* depolama kullanılamıyor */
+    }
   }, []);
+
+  const toggleAmbient = () => {
+    setAmbient((v) => {
+      try {
+        localStorage.setItem("cafer-ambient", v ? "0" : "1");
+      } catch {
+        /* depolama kullanılamıyor */
+      }
+      return !v;
+    });
+  };
 
   const departments = data?.departments ?? [];
   const agents = useMemo(() => departments.flatMap((d) => d.agents), [departments]);
@@ -109,6 +129,17 @@ export function OfficeView() {
             </Button>
           </Link>
           {mode === "3d" && (
+            <Button
+              variant="ghost"
+              onClick={toggleAmbient}
+              title="Boştaki ajanlar ara ara masalarından kalkıp ofiste yürür"
+              data-testid="toggle-ambient"
+              className={ambient ? "" : "opacity-60"}
+            >
+              <Footprints className="h-4 w-4" /> Yürüyüş: {ambient ? "Açık" : "Kapalı"}
+            </Button>
+          )}
+          {mode === "3d" && (
             <Button variant="ghost" onClick={reset} title="Kamerayı başlangıç konumuna döndür" data-testid="reset-camera">
               <RotateCcw className="h-4 w-4" /> Sıfırla
             </Button>
@@ -149,6 +180,7 @@ export function OfficeView() {
               selectedAgent={selectedAgent}
               focusDept={focusDept}
               resetToken={resetToken}
+              ambient={ambient}
               onSelectDept={selectDept}
               onSelectAgent={selectAgent}
             />

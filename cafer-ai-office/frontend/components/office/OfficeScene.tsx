@@ -25,6 +25,7 @@ const G = {
   head: new THREE.SphereGeometry(0.15, 20, 16),
   hair: new THREE.SphereGeometry(0.155, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2),
   arm: new THREE.CapsuleGeometry(0.045, 0.26, 4, 8),
+  leg: new THREE.CapsuleGeometry(0.06, 0.42, 4, 8),
   ring: new THREE.RingGeometry(0.34, 0.42, 40),
   orb: new THREE.SphereGeometry(0.075, 16, 12),
   pot: new THREE.CylinderGeometry(0.2, 0.15, 0.36, 16),
@@ -39,6 +40,7 @@ const M = {
   keyboard: new THREE.MeshStandardMaterial({ color: "#e5e7eb", roughness: 0.6 }),
   skin: new THREE.MeshStandardMaterial({ color: "#f1c9a5", roughness: 0.7 }),
   hair: new THREE.MeshStandardMaterial({ color: "#2a1f1a", roughness: 0.9 }),
+  trousers: new THREE.MeshStandardMaterial({ color: "#2b3550", roughness: 0.8 }),
   pot: new THREE.MeshStandardMaterial({ color: "#f2efe9", roughness: 0.5 }),
   leaf: new THREE.MeshStandardMaterial({ color: "#3f8f4f", roughness: 0.8, flatShading: true }),
   leaf2: new THREE.MeshStandardMaterial({ color: "#58a95f", roughness: 0.8, flatShading: true }),
@@ -239,23 +241,89 @@ function Post({ x, z }: { x: number; z: number }) {
 
 /* ---------- Ajan karakteri ---------- */
 
+type V2 = [number, number];
+
+/**
+ * Boştaki ajanların gidebileceği noktalar (ön sıra oda koordinatlarında; arka sıra odalarda z aynalanır).
+ * look: varınca bakacağı nokta.
+ */
+const SPOTS: { at: V2; look: V2 }[] = [
+  { at: [1.25, -0.3], look: [2.35, -1.05] }, // toplantı masası
+  { at: [3.0, -2.35], look: [3.6, -2.6] }, // kahve köşesi
+  { at: [1.1, 2.45], look: [1.1, 4] }, // kapı / koridora bakış
+  { at: [1.3, 1.15], look: [2.4, 1.9] }, // dinlenme alanı
+];
+const AISLE_X = 0.6; // masalar ile toplantı alanı arasındaki boş koridor
+const WALK_SPEED = 0.85; // m/sn
+
+/** Masadan hedefe, mobilyaların arasından geçen rota: koltuk → arka şerit → koridor → hedef. */
+function buildRoute(seat: V2, front: boolean): { path: V2[]; look: V2 } {
+  const s = front ? 1 : -1;
+  const spot = SPOTS[Math.floor(Math.random() * SPOTS.length)];
+  const at: V2 = [spot.at[0] + (Math.random() - 0.5) * 0.25, spot.at[1] * s + (Math.random() - 0.5) * 0.25];
+  const lane = seat[1] < 0.5 ? 0.15 : 2.45;
+  return { path: [seat, [seat[0], lane], [AISLE_X, lane], [AISLE_X, at[1]], at], look: [spot.look[0], spot.look[1] * s] };
+}
+
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+function lerpAngle(a: number, b: number, t: number) {
+  let d = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI;
+  if (d < -Math.PI) d += Math.PI * 2;
+  return a + d * t;
+}
+/** Model -z yönüne bakar; (dx, dz) yönüne dönmek için gereken y açısı. */
+const headingTo = (dx: number, dz: number) => Math.atan2(-dx, -dz);
+
 const AgentFigure = memo(function AgentFigure({
   agent,
+  seat,
+  front,
+  ambient,
   selected,
   onSelect,
 }: {
   agent: Agent;
+  seat: V2;
+  front: boolean;
+  ambient: boolean;
   selected: boolean;
   onSelect: (id: string) => void;
 }) {
+  const root = useRef<THREE.Group>(null);
   const body = useRef<THREE.Group>(null);
   const armL = useRef<THREE.Mesh>(null);
   const armR = useRef<THREE.Mesh>(null);
+  const legL = useRef<THREE.Mesh>(null);
+  const legR = useRef<THREE.Mesh>(null);
   const orb = useRef<THREE.Mesh>(null);
   const [hover, setHover] = useState(false);
   const st = AGENT_STATUS[agent.status] ?? AGENT_STATUS.OFFLINE;
   const offline = agent.status === "OFFLINE";
   const phase = useMemo(() => Math.random() * Math.PI * 2, []);
+  // Yürüyüş durumu: React yeniden çizimini tetiklememek için ref içinde tutulur.
+  const sim = useRef({
+    mode: "seated" as "seated" | "walk" | "away",
+    pos: [seat[0], seat[1]] as V2,
+    route: [] as V2[],
+    path: [] as V2[],
+    i: 0,
+    returning: false,
+    look: [0, 0] as V2,
+    heading: 0,
+    standing: 0,
+    moving: 0,
+    timer: 8 + Math.random() * 25,
+  });
+
+  // Uçtan uca testler için salt okunur durum kancası (yalnızca konum/mod bilgisi).
+  useEffect(() => {
+    const w = window as unknown as { __caferWalk?: Record<string, unknown> };
+    w.__caferWalk = w.__caferWalk ?? {};
+    w.__caferWalk[agent.id] = sim.current;
+    return () => {
+      delete w.__caferWalk?.[agent.id];
+    };
+  }, [agent.id]);
 
   const bodyMat = useMemo(
     () =>
@@ -273,19 +341,104 @@ const AgentFigure = memo(function AgentFigure({
   );
   const orbMat = useMemo(() => new THREE.MeshBasicMaterial({ color: st.color, toneMapped: false }), [st.color]);
 
-  useFrame(({ clock }) => {
+  useFrame(({ clock }, rawDt) => {
+    // Yavaş bilgisayarlarda da gerçek zamanla ilerlesin; tek karede aşırı sıçramayı önlemek için üst sınır 0,5 sn.
+    const dt = Math.min(rawDt, 0.5);
     const t = clock.elapsedTime + phase;
+    const m = sim.current;
+    // Görev geldiğinde (veya yürüyüş kapatıldığında) masaya dön: sahne her zaman gerçek durumu gösterir.
+    const mustSit = agent.status !== "IDLE" || !ambient;
+
+    if (m.mode === "seated") {
+      m.standing = Math.max(0, m.standing - dt * 2.5);
+      m.heading = lerpAngle(m.heading, 0, Math.min(1, dt * 6));
+      m.timer -= dt;
+      if (m.timer <= 0) {
+        if (mustSit) m.timer = 5 + Math.random() * 10;
+        else {
+          const r = buildRoute(seat, front);
+          m.route = r.path;
+          m.path = r.path;
+          m.look = r.look;
+          m.i = 1;
+          m.returning = false;
+          m.mode = "walk";
+        }
+      }
+    } else if (m.mode === "walk") {
+      if (mustSit && !m.returning) {
+        // geldiği yoldan geri dön
+        m.path = [[m.pos[0], m.pos[1]], ...m.route.slice(0, m.i).reverse()];
+        m.i = 1;
+        m.returning = true;
+      }
+      m.standing = Math.min(1, m.standing + dt * 2.5);
+      if (m.standing >= 1) {
+        const target = m.path[m.i];
+        const dx = target[0] - m.pos[0];
+        const dz = target[1] - m.pos[1];
+        const dist = Math.hypot(dx, dz);
+        const step = WALK_SPEED * dt * (m.returning && mustSit ? 1.4 : 1);
+        if (dist > 1e-3) m.heading = lerpAngle(m.heading, headingTo(dx, dz), Math.min(1, dt * 10));
+        if (dist <= step) {
+          m.pos = [target[0], target[1]];
+          m.i += 1;
+          if (m.i >= m.path.length) {
+            if (m.returning) {
+              m.mode = "seated";
+              m.pos = [seat[0], seat[1]];
+              m.timer = 15 + Math.random() * 35;
+            } else {
+              m.mode = "away";
+              m.timer = 4 + Math.random() * 8;
+            }
+          }
+        } else {
+          m.pos = [m.pos[0] + (dx / dist) * step, m.pos[1] + (dz / dist) * step];
+        }
+        m.moving = Math.min(1, m.moving + dt * 6);
+      }
+    } else {
+      // hedefte oyalanma
+      m.moving = Math.max(0, m.moving - dt * 6);
+      m.heading = lerpAngle(m.heading, headingTo(m.look[0] - m.pos[0], m.look[1] - m.pos[1]), Math.min(1, dt * 4));
+      m.timer -= dt;
+      if (m.timer <= 0 || mustSit) {
+        m.path = m.route.slice().reverse();
+        m.i = 1;
+        m.returning = true;
+        m.mode = "walk";
+      }
+    }
+    if (m.mode !== "walk") m.moving = Math.max(0, m.moving - dt * 6);
+
+    const stand = m.standing;
+    const swing = Math.sin(t * 9) * 0.55 * m.moving;
+    if (root.current) {
+      root.current.position.set(m.pos[0], 0, m.pos[1]);
+      root.current.rotation.y = m.heading;
+    }
     if (body.current) {
-      body.current.position.y =
+      const seatedBob =
         agent.status === "WORKING" ? Math.abs(Math.sin(t * 6)) * 0.025 : agent.status === "IDLE" ? Math.sin(t * 1.5) * 0.012 : 0;
+      body.current.position.y = lerp(seatedBob, 0.2 + Math.abs(Math.sin(t * 9)) * 0.03 * m.moving, stand);
       body.current.rotation.z = agent.status === "ERROR" ? Math.sin(t * 2) * 0.08 : 0;
       body.current.rotation.x = agent.status === "OFFLINE" ? 0.25 : 0;
     }
-    const typing = agent.status === "WORKING";
-    if (armL.current) armL.current.rotation.x = -1.2 + (typing ? Math.sin(t * 14) * 0.18 : 0);
-    if (armR.current) armR.current.rotation.x = -1.2 + (typing ? Math.cos(t * 14) * 0.18 : 0);
+    const typing = agent.status === "WORKING" ? 0.18 : 0;
+    if (armL.current) armL.current.rotation.x = lerp(-1.2 + Math.sin(t * 14) * typing, swing, stand);
+    if (armR.current) armR.current.rotation.x = lerp(-1.2 + Math.cos(t * 14) * typing, -swing, stand);
+    for (const [leg, dir] of [
+      [legL.current, 1],
+      [legR.current, -1],
+    ] as const) {
+      if (!leg) continue;
+      leg.visible = stand > 0.05;
+      leg.scale.y = Math.max(0.01, stand);
+      leg.rotation.x = -swing * dir;
+    }
     if (orb.current) {
-      orb.current.position.y = 1.62 + Math.sin(t * 2.5) * 0.05;
+      orb.current.position.y = 1.62 + stand * 0.2 + Math.sin(t * 2.5) * 0.05;
       const s =
         agent.status === "AWAITING_APPROVAL" ? 1 + Math.abs(Math.sin(t * 3)) * 0.6 : agent.status === "ERROR" ? 1 + Math.abs(Math.sin(t * 6)) * 0.5 : 1;
       orb.current.scale.setScalar(s);
@@ -299,6 +452,8 @@ const AgentFigure = memo(function AgentFigure({
 
   return (
     <group
+      ref={root}
+      position={[seat[0], 0, seat[1]]}
       onClick={click}
       onPointerOver={(e) => {
         e.stopPropagation();
@@ -311,6 +466,8 @@ const AgentFigure = memo(function AgentFigure({
       }}
     >
       <mesh geometry={G.ring} material={ringMat} rotation-x={-Math.PI / 2} position={[0, 0.015, 0]} scale={selected || hover ? 1.25 : 1} />
+      <mesh ref={legL} geometry={G.leg} material={M.trousers} position={[-0.09, 0.4, 0]} visible={false} castShadow />
+      <mesh ref={legR} geometry={G.leg} material={M.trousers} position={[0.09, 0.4, 0]} visible={false} castShadow />
       <group ref={body}>
         <mesh geometry={G.body} material={bodyMat} position={[0, 0.82, 0.02]} castShadow />
         <mesh geometry={G.head} material={offline ? bodyMat : M.skin} position={[0, 1.27, 0]} castShadow />
@@ -320,7 +477,7 @@ const AgentFigure = memo(function AgentFigure({
       </group>
       {!offline && <mesh ref={orb} geometry={G.orb} material={orbMat} position={[0, 1.62, 0]} />}
       {(hover || selected) && (
-        <Html position={[0, 1.95, 0]} center distanceFactor={10} zIndexRange={[20, 0]} className="office-label">
+        <Html position={[0, 2.1, 0]} center distanceFactor={10} zIndexRange={[20, 0]} className="office-label">
           <div className="whitespace-nowrap rounded-lg border border-white/15 bg-navy-900/90 px-2.5 py-1.5 text-center shadow-lg backdrop-blur">
             <div className="text-[13px] font-semibold text-white">{agent.name}</div>
             <div className="text-[10px] text-slate-400">{agent.role}</div>
@@ -334,6 +491,27 @@ const AgentFigure = memo(function AgentFigure({
   );
 });
 
+/* ---------- Kahve köşesi ---------- */
+
+function CoffeeStation() {
+  return (
+    <group>
+      <mesh position={[0, 0.45, 0]} material={M.desk} castShadow receiveShadow>
+        <boxGeometry args={[0.7, 0.9, 0.45]} />
+      </mesh>
+      <mesh position={[-0.12, 1.05, 0]} material={M.monitor} castShadow>
+        <boxGeometry args={[0.28, 0.3, 0.26]} />
+      </mesh>
+      <mesh position={[-0.12, 1.02, 0.135]}>
+        <planeGeometry args={[0.1, 0.06]} />
+        <meshBasicMaterial color="#f97316" toneMapped={false} />
+      </mesh>
+      <mesh geometry={G.mug} material={M.pot} position={[0.15, 0.95, 0.05]} />
+      <mesh geometry={G.mug} material={M.pot} position={[0.25, 0.95, -0.08]} />
+    </group>
+  );
+}
+
 /* ---------- Oda ---------- */
 
 const Room = memo(function Room({
@@ -342,10 +520,12 @@ const Room = memo(function Room({
   wood,
   selected,
   selectedAgent,
+  ambient,
   onSelectDept,
   onSelectAgent,
 }: {
   dept: Department;
+  ambient: boolean;
   index: number;
   wood: THREE.Texture;
   selected: boolean;
@@ -421,12 +601,21 @@ const Room = memo(function Room({
       {dept.agents.map((a, i) => {
         const [dx, dz] = DESK_SLOTS[i % DESK_SLOTS.length];
         return (
-          <group key={a.id} position={[dx, 0, dz]}>
-            <Desk status={a.status} />
-            <group position={[0, 0, 0.72]}>
-              <Chair color={dept.color} />
-              <AgentFigure agent={a} selected={selectedAgent === a.id} onSelect={onSelectAgent} />
+          <group key={a.id}>
+            <group position={[dx, 0, dz]}>
+              <Desk status={a.status} />
+              <group position={[0, 0, 0.72]}>
+                <Chair color={dept.color} />
+              </group>
             </group>
+            <AgentFigure
+              agent={a}
+              seat={[dx, dz + 0.72]}
+              front={front}
+              ambient={ambient}
+              selected={selectedAgent === a.id}
+              onSelect={onSelectAgent}
+            />
           </group>
         );
       })}
@@ -444,12 +633,15 @@ const Room = memo(function Room({
       <group position={[-hw + 0.4, 0, backZ - Math.sign(backZ) * 0.4]}>
         <Plant />
       </group>
-      <group position={[hw - 0.4, 0, backZ - Math.sign(backZ) * 0.4]}>
-        <Plant scale={1.2} />
+      <group position={[hw - 0.4, 0, backZ - Math.sign(backZ) * 0.4]} rotation-y={-Math.PI / 2}>
+        <CoffeeStation />
       </group>
-      <group position={[0.9, 0, backZ - Math.sign(backZ) * 0.35]}>
-        <Plant scale={0.8} />
-      </group>
+      {/* Orta saksı yalnızca ön sıra odalarda: arka sıradaki odalarda yürüme yolunun üzerine düşüyor. */}
+      {front && (
+        <group position={[-1.6, 0, backZ - Math.sign(backZ) * 0.35]}>
+          <Plant scale={0.8} />
+        </group>
+      )}
 
       {/* oda tabelası */}
       <Html position={[-hw + 0.2, WALL_H + 0.35, backZ]} zIndexRange={[10, 0]} className="office-label">
@@ -539,6 +731,7 @@ function World(props: SceneProps) {
           wood={wood}
           selected={props.selectedDept === d.id}
           selectedAgent={props.selectedAgent}
+          ambient={props.ambient}
           onSelectDept={props.onSelectDept}
           onSelectAgent={props.onSelectAgent}
         />
@@ -562,6 +755,8 @@ export interface SceneProps {
   selectedAgent: string | null;
   focusDept: string | null;
   resetToken: number;
+  /** Boştaki ajanlar ara ara ofiste yürüsün mü */
+  ambient: boolean;
   onSelectDept: (id: string) => void;
   onSelectAgent: (id: string) => void;
 }
