@@ -26,24 +26,37 @@ olarak gösterildiği izometrik bir **3D cam bölmeli ofistir**.
 
 ## Kurulum
 
-### Windows (PowerShell)
+### Windows
+
+İlk kurulum (bir kez, PowerShell'de):
 
 ```powershell
 cd cafer-ai-office
 powershell -ExecutionPolicy Bypass -File .\scripts\setup.ps1
-powershell -ExecutionPolicy Bypass -File .\scripts\start.ps1
 ```
+
+Ardından klasördeki üç dosyayı kullanın (çift tıklayın veya masaüstüne kısayol oluşturun):
+
+| Dosya | Ne yapar |
+|---|---|
+| **CAFER AI OFFICE.bat** | Uygulamayı **kullanım modunda** başlatır (birkaç saniye) ve tarayıcıyı açar. Kapatmak için pencereyi kapatın. |
+| **CAFER AI OFFICE - Guncelle.bat** | Yeni sürümü indirir, paketleri günceller ve uygulamayı yeniden hazırlar (~1-2 dk). Uygulama kapalıyken çalıştırın. |
+| **CAFER AI OFFICE - Gelistirme.bat** | **Geliştirme modu**: kod değişiklikleri anında yansır, sayfalar ilk ziyarette derlenir. |
+
+> PowerShell'de `npm` komutu "running scripts is disabled" hatası verirse `npm.cmd` yazın.
 
 ### macOS / Linux
 
 ```bash
 cd cafer-ai-office
-./scripts/setup.sh
-./scripts/start.sh
+./scripts/setup.sh        # bir kez
+./scripts/start.sh        # kullanım modu   (./scripts/start.sh dev → geliştirme modu)
+./scripts/update.sh       # güncelleme (uygulama kapalıyken)
 ```
 
-Ardından tarayıcıda **http://localhost:3000** adresini açın. Backend API'si
-http://127.0.0.1:8000 adresinde çalışır (etkileşimli API belgesi: http://127.0.0.1:8000/docs).
+Ardından tarayıcıda **http://127.0.0.1:3000** (veya http://localhost:3000) adresini açın. Arayüz ve
+backend yalnızca bu bilgisayardan erişilebilir (127.0.0.1); aynı ağdaki başka cihazlara açık değildir.
+Backend API'si http://127.0.0.1:8000 adresindedir (etkileşimli API belgesi: http://127.0.0.1:8000/docs).
 
 ### Elle kurulum
 
@@ -59,7 +72,7 @@ uvicorn app.main:app --host 127.0.0.1 --port 8000
 # Frontend (ayrı terminalde)
 cd frontend
 npm install
-npm run dev
+npm run build && npm run start   # geliştirme modu için: npm run dev
 ```
 
 ## Kullanım

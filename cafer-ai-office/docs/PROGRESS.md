@@ -25,3 +25,13 @@
 - 3D performansı yazılımsal WebGL ile doğrulandı; gerçek GPU'da FPS ölçümü yapılmadı.
 - Demo sağlayıcı aynı ifadeyi içeren görevde her ajana aynı araçları çağırtır (şablon davranışı).
 - Zamanlanmış otomasyonlar yalnızca backend çalışırken tetiklenir (kaçırılanlar 1 saat içinde telafi edilir).
+
+## 2026-11-30 — Windows kurulumu ve kullanım modu
+- Kullanıcının Windows bilgisayarında (Python 3.14, Node 26) kurulum yapıldı ve uygulama çalıştı.
+- Düzeltmeler: `tzdata` bağımlılığı (Windows saat dilimi), PowerShell betikleri UTF-8 BOM (Türkçe karakter),
+  `npm.cmd` kullanımı (PowerShell betik engeli), Next.js 16.0.10 → 16.4.6 güvenlik güncellemesi (npm audit: 0).
+- Kullanım modu: `CAFER AI OFFICE.bat` artık hazırlanmış paketi (`next start`) çalıştırır, hazır olunca tarayıcıyı açar.
+  `Guncelle.bat` (git pull + paketler + build) ve `Gelistirme.bat` (next dev) eklendi.
+- Arayüz ve backend yalnızca 127.0.0.1'de dinler (ağdaki diğer cihazlara kapalı).
+- Linux'ta doğrulandı: ilk açılış (hazırlama dahil) 11 sn, sonraki açılış 0,7 sn, e2e 13/13.
+  Windows `.ps1`/`.bat` betikleri bu ortamda çalıştırılamadı; kullanıcı tarafında denenecek.
