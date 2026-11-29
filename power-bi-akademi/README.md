@@ -47,3 +47,8 @@ Ders, yolculuk, ders listesi ve ana sayfada otomatik olarak "Hazır" görünür.
 
 Bankacılık verileri tamamen sentetiktir: 600 kurgusal müşteri, 12 aylık kart bakiyesi,
 limit, ödeme ve gecikme verisi, sabit bir tohum (seed) ile üretilir. Gerçek müşteri veya banka verisi içermez.
+
+## İnternette yayın (GitHub Pages)
+
+Uygulamanın yayın kopyası deponun kökündeki `docs/` klasöründedir. Kodda değişiklik yaptıktan sonra
+`npm run build:pages` komutu bu klasörü yeniden üretir. Değişiklik gönderildiğinde GitHub Pages siteyi birkaç dakika içinde günceller.
