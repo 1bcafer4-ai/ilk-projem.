@@ -4,3 +4,4 @@ SQLAlchemy==2.1.9
 pydantic==2.14.4
 APScheduler==3.11.3
 anthropic==2.14.0
+tzdata==2026.6  # Windows saat dilimi verisi (Europe/Istanbul)
