@@ -1,4 +1,4 @@
-# CAFER AI OFFICE — ilk kurulum (Windows PowerShell)
+﻿# CAFER AI OFFICE — ilk kurulum (Windows PowerShell)
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot
 

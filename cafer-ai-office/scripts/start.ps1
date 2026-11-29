@@ -1,4 +1,4 @@
-# CAFER AI OFFICE — backend (8000) ve frontend (3000) birlikte başlatır (Windows PowerShell)
+﻿# CAFER AI OFFICE — backend (8000) ve frontend (3000) birlikte başlatır (Windows PowerShell)
 $Root = Split-Path -Parent $PSScriptRoot
 
 $backend = Start-Process -PassThru -NoNewWindow -WorkingDirectory "$Root\backend" `
